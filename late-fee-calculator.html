@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>상주 지연이자 계산기</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Pretendard', 'Apple SD Gothic Neo', sans-serif; background: #f5f5f0; color: #1a1a1a; font-size: 15px; }
+.container { max-width: 900px; margin: 0 auto; padding: 2rem 1rem; }
+h1 { font-size: 22px; font-weight: 600; margin-bottom: 6px; }
+.subtitle { font-size: 13px; color: #888; margin-bottom: 1.5rem; }
+.card { background: #fff; border: 1px solid #e2e2dd; border-radius: 12px; padding: 1.5rem; }
+.form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 1.25rem; }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+label { font-size: 13px; color: #555; font-weight: 500; }
+input { height: 40px; padding: 0 12px; border: 1px solid #d0d0d0; border-radius: 8px; background: #fafafa; color: #1a1a1a; font-size: 14px; }
+input:focus { outline: none; border-color: #1a56db; background: #fff; }
+.calc-btn { width: 100%; padding: 11px 0; background: #1a56db; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 600; }
+.calc-btn:hover { background: #1648c0; }
+.section-sub { font-size: 13px; color: #666; margin-bottom: 1.25rem; background: #f0f4ff; padding: 8px 12px; border-radius: 6px; border-left: 3px solid #1a56db; }
+.delay-wrap { margin-top: 1.5rem; overflow-x: auto; }
+.delay-title { text-align: center; font-size: 15px; font-weight: 700; padding: 11px 0; border-top: 2px solid #2c3e7a; border-bottom: 1.5px solid #2c3e7a; background: #eef3fc; letter-spacing: 0.02em; }
+.delay-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 700px; }
+.delay-table th { background: #d6e4f7; color: #1a1a1a; font-weight: 600; padding: 9px 6px; text-align: center; border: 1px solid #aac4e0; white-space: nowrap; }
+.delay-table td { padding: 7px 8px; text-align: center; border: 1px solid #d0d8e8; background: #fff; white-space: nowrap; }
+.delay-table tr.deadline-row td { background: #fafaf7; }
+.bigo-deadline { color: #1a1a1a; font-weight: 600; }
+.bigo-overdue { color: #c0392b; font-weight: 600; }
+.amt-overdue { color: #c0392b; }
+.delay-footer { font-size: 12px; color: #444; text-align: center; padding: 8px; border: 1px solid #d0d8e8; border-top: none; background: #f5f8fd; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>📊 상주 지연이자 계산기</h1>
+  <p class="subtitle">회사명, 미납월, 금액 3가지만 입력하면 표가 자동 생성됩니다</p>
+
+  <div class="card">
+    <p class="section-sub">📌 기준일: 매월 1일 발송 · 전달 말일은 납부기한(지연이자 없음) · 연이율 20% 일할계산 (÷365)</p>
+    <div class="form-grid-3">
+      <div class="form-group">
+        <label>회사명 (전체 명칭)</label>
+        <input type="text" id="res-company" placeholder="예: 주식회사 홍길동">
+      </div>
+      <div class="form-group">
+        <label>미납월</label>
+        <input type="text" id="res-month" placeholder="예: 2026년 5월">
+      </div>
+      <div class="form-group">
+        <label>미납 총금액 (원)</label>
+        <input type="number" id="res-amount" placeholder="예: 2035750">
+      </div>
+    </div>
+    <button class="calc-btn" onclick="calcRes()">지연이자 표 생성</button>
+    <div id="res-result" style="display:none;"></div>
+  </div>
+</div>
+
+<script>
+function fmtW(n) { return '₩' + Math.round(n).toLocaleString('ko-KR'); }
+function toDateStr(y, m, d) {
+  return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
+
+function calcRes() {
+  const company = document.getElementById('res-company').value.trim() || '주식회사';
+  const month = document.getElementById('res-month').value.trim() || '';
+  const amount = parseFloat(document.getElementById('res-amount').value) || 0;
+
+  if (!month || !amount) { alert('미납월과 미납 총금액을 입력해주세요.'); return; }
+
+  const mMatch = month.match(/(\d{4})[년\s]\s*(\d{1,2})[월]?/);
+  if (!mMatch) { alert('미납월을 "2026년 5월" 형식으로 입력해주세요.'); return; }
+
+  const Y = parseInt(mMatch[1], 10);
+  const M = parseInt(mMatch[2], 10);
+
+  // 납부기한일 = 전달 말일
+  const deadlineDt = new Date(Y, M - 1, 0);
+  const deadlineStr = toDateStr(deadlineDt.getFullYear(), deadlineDt.getMonth() + 1, deadlineDt.getDate());
+
+  // 미납월 말일
+  const maxDays = new Date(Y, M, 0).getDate();
+  const dailyRate = amount * 0.20 / 365;
+
+  // 납부기한일 행
+  let rows = `<tr class="deadline-row">
+    <td>${month}</td>
+    <td>${deadlineStr}</td>
+    <td>납부기한일</td>
+    <td>${fmtW(amount)}</td>
+    <td>20%</td>
+    <td>₩0</td>
+    <td>${fmtW(amount)}</td>
+    <td class="bigo-deadline">납부기한일</td>
+  </tr>`;
+
+  // 1일차 ~ 말일차
+  for (let d = 1; d <= maxDays; d++) {
+    const dateStr = toDateStr(Y, M, d);
+    const interest = dailyRate * d;
+    const total = amount + interest;
+    rows += `<tr>
+      <td>${month}</td>
+      <td>${dateStr}</td>
+      <td>${d}</td>
+      <td class="amt-overdue">${fmtW(amount)}</td>
+      <td>20%</td>
+      <td class="amt-overdue">${fmtW(interest)}</td>
+      <td class="amt-overdue">${fmtW(total)}</td>
+      <td class="bigo-overdue">미납 ${d}일차</td>
+    </tr>`;
+  }
+
+  const footer = `* ${company} 의 ${month} 서비스이용료 일지연이자는 ${fmtW(Math.round(dailyRate))}이며, 지연일수에 따라 일단위로 가산됩니다`;
+
+  const resultEl = document.getElementById('res-result');
+  resultEl.innerHTML = `<div class="delay-wrap">
+    <div class="delay-title">[${company}] ${month} 서비스이용료 지연이자</div>
+    <table class="delay-table">
+      <thead><tr>
+        <th>미납월</th><th>납부일자</th><th></th>
+        <th>미납이용료</th><th>지연이자율</th><th>지연이자</th><th>합계</th><th>비고</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="delay-footer">${footer}</div>
+  </div>`;
+  resultEl.style.display = 'block';
+}
+</script>
+</body>
+</html>
