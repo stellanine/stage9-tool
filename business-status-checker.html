@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>사업자 상태 조회</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif; background: #f5f5f7; min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 2rem 1rem; }
+  .container { background: #fff; border-radius: 16px; padding: 2rem; width: 100%; max-width: 540px; box-shadow: 0 2px 20px rgba(0,0,0,0.08); }
+  h1 { font-size: 18px; font-weight: 600; color: #111; margin-bottom: 6px; }
+  .subtitle { font-size: 13px; color: #888; margin-bottom: 1.5rem; }
+  .section-box { background: #f8f8f8; border-radius: 10px; padding: 14px; margin-bottom: 1rem; border: 1px solid #eee; }
+  .section-box summary { font-size: 13px; font-weight: 500; color: #333; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  .section-box summary::after { content: '▼'; font-size: 11px; color: #aaa; }
+  details[open] summary::after { content: '▲'; }
+  .field-label { font-size: 12px; color: #666; font-weight: 500; margin: 10px 0 5px; }
+  .input-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  input[type=text], input[type=password] { flex: 1; height: 40px; border: 1px solid #ddd; border-radius: 8px; padding: 0 12px; font-size: 14px; background: #fff; color: #111; outline: none; transition: border-color 0.2s; }
+  input:focus { border-color: #0071e3; }
+  .btn { height: 40px; padding: 0 18px; border: 1px solid #ddd; border-radius: 8px; background: #fff; color: #333; font-size: 13px; cursor: pointer; white-space: nowrap; transition: background 0.15s; }
+  .btn:hover { background: #f5f5f5; }
+  .btn-primary { background: #0071e3; color: #fff; border-color: #0071e3; font-weight: 500; width: 100%; height: 44px; font-size: 15px; border-radius: 10px; margin-top: 4px; }
+  .btn-primary:hover { background: #005bb5; }
+  .btn-primary:disabled { background: #aaa; border-color: #aaa; cursor: not-allowed; }
+  .addr-toggle { font-size: 12px; color: #0071e3; cursor: pointer; margin-bottom: 8px; display: inline-block; text-decoration: none; }
+  .addr-fields { display: none; }
+  .addr-fields.open { display: block; }
+  .loading { display: none; padding: 1rem 0; font-size: 13px; color: #666; text-align: center; }
+  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid #ddd; border-top-color: #0071e3; border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error-box { background: #fff2f2; border: 1px solid #ffd0d0; border-radius: 10px; padding: 12px 14px; font-size: 13px; color: #c00; margin-top: 1rem; }
+  .result-box { border: 1px solid #e5e5e5; border-radius: 12px; overflow: hidden; margin-top: 1.5rem; }
+  .result-header { padding: 12px 16px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; background: #fafafa; }
+  .result-bno { font-size: 16px; font-weight: 600; color: #111; }
+  .result-time { font-size: 11px; color: #aaa; }
+  .r-section { padding: 0; }
+  .r-section-title { font-size: 10px; font-weight: 600; color: #aaa; padding: 10px 16px 4px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .r-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 16px; border-top: 1px solid #f0f0f0; }
+  .r-label { font-size: 13px; color: #666; }
+  .r-val { font-size: 13px; font-weight: 500; color: #111; }
+  .badge { display: inline-block; font-size: 12px; padding: 3px 12px; border-radius: 20px; font-weight: 500; }
+  .badge-ok { background: #e6f9f0; color: #00875a; }
+  .badge-closed { background: #fff0f0; color: #d00; }
+  .badge-rest { background: #fff8e6; color: #c07000; }
+  .badge-match { background: #e6f9f0; color: #00875a; }
+  .badge-diff { background: #fff0f0; color: #d00; }
+  .badge-skip { background: #f2f2f2; color: #999; }
+  .conclusion { border-radius: 10px; padding: 12px 16px; font-size: 13px; margin-top: 12px; font-weight: 500; }
+  .conclusion-ok { background: #e6f9f0; color: #00875a; border: 1px solid #b2edce; }
+  .conclusion-warn { background: #fff8e6; color: #c07000; border: 1px solid #fde8a0; }
+  .conclusion-info { background: #f0f5ff; color: #0050b3; border: 1px solid #bdd0f7; }
+  .history-section { margin-top: 2rem; border-top: 1px solid #eee; padding-top: 1rem; }
+  .history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .history-title { font-size: 13px; font-weight: 500; color: #666; }
+  .history-clear { font-size: 12px; color: #aaa; cursor: pointer; }
+  .history-clear:hover { color: #666; }
+  .history-item { padding: 9px 0; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; font-size: 12px; cursor: pointer; }
+  .history-item:last-child { border-bottom: none; }
+  .history-item:hover { color: #0071e3; }
+  .empty-state { text-align: center; padding: 1.5rem 0; color: #bbb; font-size: 13px; }
+  .key-saved { font-size: 11px; color: #00875a; margin-top: 5px; display: none; }
+  .notice { font-size: 11px; color: #aaa; line-height: 1.6; margin-top: 8px; padding: 8px 12px; background: #fafafa; border-radius: 6px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🏢 사업자 상태 조회</h1>
+  <p class="subtitle">국세청 API 기반 — 폐업 여부 및 주소지 이전 확인</p>
+
+  <!-- API 키 설정 -->
+  <details class="section-box" id="key-details">
+    <summary>API 키 설정</summary>
+    <div style="margin-top:10px">
+      <div class="field-label">공공데이터포털 일반 인증키</div>
+      <div class="input-row" style="margin-bottom:4px">
+        <input type="password" id="api-key" placeholder="인증키를 붙여넣으세요">
+        <button class="btn" onclick="saveKey()">저장</button>
+      </div>
+      <div class="key-saved" id="key-saved">✓ 저장되었습니다</div>
+      <div class="notice">data.go.kr → 마이페이지 → 개발계정 상세보기 → 일반 인증키</div>
+    </div>
+  </details>
+
+  <!-- 사업자번호 입력 -->
+  <div class="field-label">사업자등록번호</div>
+  <div class="input-row">
+    <input type="text" id="bno" placeholder="000-00-00000" maxlength="12" oninput="formatBno(this)" onkeydown="if(event.key==='Enter')doCheck()">
+  </div>
+
+  <!-- 주소지 이전 확인 옵션 -->
+  <a class="addr-toggle" onclick="toggleAddr()">+ 주소지 이전도 함께 확인하기</a>
+  <div class="addr-fields" id="addr-fields">
+    <div class="field-label">대표자명 <span style="color:#aaa;font-weight:400">(계약 시 등록)</span></div>
+    <div class="input-row"><input type="text" id="p_nm" placeholder="홍길동"></div>
+    <div class="field-label">개업일자 <span style="color:#c00;font-weight:400">*필수</span> <span style="color:#aaa;font-weight:400">(사업자등록증의 개업연월일 8자리)</span></div>
+    <div class="input-row"><input type="text" id="start_dt" placeholder="20200101 (예: 2020년 1월 1일)" maxlength="8" oninput="this.value=this.value.replace(/[^0-9]/g,'')"></div>
+    <div class="field-label">계약 당시 사업장 주소 <span style="color:#aaa;font-weight:400">(선택)</span></div>
+    <div class="input-row"><input type="text" id="p_addr" placeholder="서울특별시 강남구 테헤란로 123"></div>
+  </div>
+
+  <div style="display:flex;gap:8px;margin-top:4px">
+    <button class="btn btn-primary" id="btn-check" onclick="doCheck()" style="flex:1;margin-top:0">조회하기</button>
+    <button class="btn" onclick="resetInputs()" style="height:44px;padding:0 18px;border-radius:10px;white-space:nowrap">초기화</button>
+  </div>
+
+  <div class="loading" id="loading"><span class="spinner"></span>국세청에 조회 중...</div>
+  <div id="error-area"></div>
+  <div id="result-area"></div>
+
+  <!-- 조회 내역 -->
+  <div class="history-section">
+    <div class="history-header">
+      <span class="history-title">최근 조회 내역</span>
+      <span class="history-clear" onclick="clearHistory()">초기화</span>
+    </div>
+    <div id="history-area"><div class="empty-state">아직 조회 내역이 없습니다</div></div>
+  </div>
+</div>
+
+<script>
+let historyList = [];
+let apiKey = '';
+let addrOpen = false;
+
+function saveKey(){
+  const raw = document.getElementById('api-key').value.trim();
+  if(!raw) return;
+  apiKey = raw;
+  document.getElementById('key-saved').style.display = 'block';
+  setTimeout(()=>{
+    document.getElementById('key-saved').style.display = 'none';
+    document.getElementById('key-details').open = false;
+  }, 1200);
+}
+
+function toggleAddr(){
+  addrOpen = !addrOpen;
+  document.getElementById('addr-fields').classList.toggle('open', addrOpen);
+  document.querySelector('.addr-toggle').textContent = addrOpen ? '- 주소지 이전 확인 닫기' : '+ 주소지 이전도 함께 확인하기';
+}
+
+function formatBno(el){
+  let v = el.value.replace(/[^0-9]/g,'');
+  if(v.length>3 && v.length<=5) v = v.slice(0,3)+'-'+v.slice(3);
+  else if(v.length>5) v = v.slice(0,3)+'-'+v.slice(3,5)+'-'+v.slice(5,10);
+  el.value = v;
+}
+
+function buildUrl(endpoint){
+  let key = apiKey;
+  try { key = decodeURIComponent(key); } catch(e){}
+  return `https://api.odcloud.kr/api/nts-businessman/v1/${endpoint}?serviceKey=${encodeURIComponent(key)}&returnType=JSON`;
+}
+
+function statusBadge(s){
+  if(!s) return '<span class="badge badge-skip">정보없음</span>';
+  if(s.includes('폐업')) return '<span class="badge badge-closed">폐업</span>';
+  if(s.includes('휴업')) return '<span class="badge badge-rest">휴업</span>';
+  return '<span class="badge badge-ok">계속사업자</span>';
+}
+function validBadge(v){
+  if(v==='01') return '<span class="badge badge-match">일치 — 정보 변경 없음</span>';
+  if(v==='02') return '<span class="badge badge-diff">불일치 — 주소 이전 또는 정보 변경 추정</span>';
+  return '<span class="badge badge-skip">미조회</span>';
+}
+
+async function doCheck(){
+  const bno = document.getElementById('bno').value.replace(/[^0-9]/g,'');
+  if(bno.length !== 10){ showError('사업자등록번호 10자리를 입력해주세요.'); return; }
+  if(!apiKey){ showError('먼저 API 키를 설정해주세요.'); return; }
+
+  const pnm = document.getElementById('p_nm').value.trim();
+  const paddr = document.getElementById('p_addr').value.trim();
+  const startDt = document.getElementById('start_dt').value.trim();
+  const doAddr = addrOpen && pnm && startDt;
+  if(addrOpen && !startDt){ showError('개업일자는 필수 항목입니다. 사업자등록증의 개업연월일 8자리를 입력해주세요. (예: 20200101)'); return; }
+  if(addrOpen && !pnm){ showError('대표자명을 입력해주세요.'); return; }
+
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('result-area').innerHTML = '';
+  document.getElementById('error-area').innerHTML = '';
+  document.getElementById('btn-check').disabled = true;
+
+  try {
+    const statusRes = await fetch(buildUrl('status'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ b_no: [bno] })
+    });
+    if(!statusRes.ok) throw new Error(`서버 오류 (${statusRes.status})`);
+    const statusData = await statusRes.json();
+    const s = statusData?.data?.[0] || {};
+
+    let validResult = null;
+    let rawValidResponse = '';
+    if(doAddr){
+      const valBody = { b_no: bno, start_dt: startDt, p_nm: pnm, p_nm2: '', b_nm: '', corp_no: '', b_sector: '', b_type: '' };
+      if(paddr) valBody.b_adr = paddr;
+      const valRes = await fetch(buildUrl('validate'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ businesses: [valBody] })
+      });
+      if(valRes.ok){
+        const valText = await valRes.text();
+        rawValidResponse = valText;
+        try {
+          const valData = JSON.parse(valText);
+          const vItem = valData?.data?.[0];
+          if(vItem){
+            if(vItem.valid !== undefined && vItem.valid !== null && vItem.valid !== ''){
+              validResult = String(vItem.valid);
+            } else if(vItem.valid_cnt !== undefined){
+              validResult = (vItem.valid_cnt === '1' || vItem.valid_cnt === 1) ? '01' : '02';
+            }
+            // valid=02일 때 valid_msg가 함께 오는 경우 대비
+            if(validResult === '02' && vItem.valid_msg){
+              rawValidResponse += ` | 사유: ${vItem.valid_msg}`;
+            }
+          }
+          if(!validResult && valData?.valid !== undefined){
+            validResult = String(valData.valid);
+          }
+        } catch(e){ rawValidResponse = '파싱 오류: ' + valText.slice(0,300); }
+      }
+    }
+
+    const now = new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
+    const fmt = bno.slice(0,3)+'-'+bno.slice(3,5)+'-'+bno.slice(5);
+    const isClosed = s.b_stt_cd === '03';
+    const isRest = s.b_stt_cd === '02';
+
+    let conclusion = '';
+    if(isClosed){
+      conclusion = `<div class="conclusion conclusion-ok">✓ 폐업 확인 완료 — 서류 요청 불필요합니다.</div>`;
+    } else if(doAddr && validResult === '02'){
+      conclusion = `<div class="conclusion conclusion-ok">✓ 정보 불일치 확인 (주소 이전 또는 변경 추정) — 서류 요청 불필요합니다.</div>`;
+    } else if(doAddr && validResult === '01' && !isClosed && !isRest){
+      conclusion = `<div class="conclusion conclusion-warn">⚠ 정보 일치 — 주소 변경이 확인되지 않습니다. 고객에게 서류를 직접 요청해야 합니다.</div>`;
+    } else if(isRest){
+      conclusion = `<div class="conclusion conclusion-warn">⚠ 휴업 상태 — 별도 판단이 필요합니다.</div>`;
+    } else {
+      conclusion = `<div class="conclusion conclusion-info">ℹ 폐업이 아닙니다. 주소지 이전 확인을 원하시면 대표자명과 주소를 입력 후 재조회하세요.</div>`;
+    }
+
+    const addrSection = doAddr ? `
+      <div class="r-section">
+        <div class="r-section-title">주소지 이전 확인</div>
+        <div class="r-row"><span class="r-label">주소 일치 여부</span><span class="r-val">${validBadge(validResult)}</span></div>
+        ${validResult === null ? `<div style="padding:6px 16px 10px;font-size:11px;color:#999">※ API 응답 원문: <span id="raw-valid-result" style="word-break:break-all"></span></div>` : ''}
+      </div>` : '';
+
+    document.getElementById('result-area').innerHTML = `
+      <div class="result-box">
+        <div class="result-header">
+          <span class="result-bno">${fmt}</span>
+          <span class="result-time">${now} 조회</span>
+        </div>
+        <div class="r-section">
+          <div class="r-section-title">사업자 상태</div>
+          <div class="r-row"><span class="r-label">운영 상태</span><span class="r-val">${statusBadge(s.b_stt)}</span></div>
+          <div class="r-row"><span class="r-label">과세 유형</span><span class="r-val">${s.tax_type || '-'}</span></div>
+          ${s.end_dt ? `<div class="r-row"><span class="r-label">폐업일자</span><span class="r-val">${s.end_dt}</span></div>` : ''}
+          ${s.utcc_yn === 'Y' ? `<div class="r-row"><span class="r-label">단위과세전환폐업</span><span class="r-val" style="color:#c07000">Y (전환폐업)</span></div>` : ''}
+          ${s.tax_type_change_dt ? `<div class="r-row"><span class="r-label">과세유형 전환일</span><span class="r-val">${s.tax_type_change_dt}</span></div>` : ''}
+          ${s.invoice_apply_dt ? `<div class="r-row"><span class="r-label">세금계산서 적용일</span><span class="r-val">${s.invoice_apply_dt}</span></div>` : ''}
+        </div>
+        ${addrSection}
+      </div>
+      ${conclusion}`;
+
+    // 미조회인 경우 원문 응답을 DOM에 삽입
+    if(doAddr && validResult === null){
+      const rawEl = document.getElementById('raw-valid-result');
+      if(rawEl) rawEl.textContent = rawValidResponse || '(응답 없음)';
+    }
+
+    historyList.unshift({ bno: fmt, status: s.b_stt || '정보없음', addr: doAddr ? (validResult==='01'?'이전없음':validResult==='02'?'이전추정':'미조회') : '미조회', time: now });
+    if(historyList.length > 10) historyList.pop();
+    renderHistory();
+
+  } catch(e){
+    showError('조회 실패: ' + (e.message || '알 수 없는 오류'));
+  } finally {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('btn-check').disabled = false;
+  }
+}
+
+function showError(msg){
+  document.getElementById('error-area').innerHTML = `<div class="error-box">⚠ ${msg}</div>`;
+}
+
+function renderHistory(){
+  const el = document.getElementById('history-area');
+  if(!historyList.length){ el.innerHTML = '<div class="empty-state">아직 조회 내역이 없습니다</div>'; return; }
+  el.innerHTML = historyList.map(h => `
+    <div class="history-item" onclick="document.getElementById('bno').value='${h.bno}'">
+      <span style="font-weight:500;color:#111">${h.bno}</span>
+      <span style="color:#666">${h.status} / 주소 ${h.addr}</span>
+      <span style="color:#aaa">${h.time}</span>
+    </div>`).join('');
+}
+
+function clearHistory(){ historyList = []; renderHistory(); }
+
+function resetInputs(){
+  document.getElementById("bno").value = "";
+  document.getElementById("p_nm").value = "";
+  document.getElementById("start_dt").value = "";
+  document.getElementById("p_addr").value = "";
+  document.getElementById("result-area").innerHTML = "";
+  document.getElementById("error-area").innerHTML = "";
+  document.getElementById("bno").focus();
+}
+</script>
+</body>
+</html>
